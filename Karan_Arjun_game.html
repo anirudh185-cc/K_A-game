@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Kurukshetra Duel – Two Player</title>
+<style>
+  body {
+    margin:0; font-family:system-ui, sans-serif;
+    background:#0b1020; color:#fff;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    height:100vh;
+  }
+  h1 {margin-bottom:8px; color:#f6b93b;}
+  canvas {display:none;} /* no canvas */
+  .battlefield {
+    width:900px; max-width:100%; display:flex; justify-content:space-between; gap:8px;
+  }
+  .side {
+    flex:1; background:#101830; padding:16px; border-radius:12px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .name {font-weight:700; margin-bottom:6px;}
+  .hpbar {width:80%; height:14px; background:#222; border-radius:8px; overflow:hidden;}
+  .hpfill {height:100%; background:linear-gradient(90deg,#10b981,#6ee7b7); width:100%; transition:width 0.3s;}
+  .controls {margin-top:12px; font-size:14px; color:#9fb5c2;}
+  .log {
+    margin-top:16px; width:880px; max-width:95%;
+    height:150px; overflow:auto; background:#0f1724; padding:8px; border-radius:8px;
+    font-size:14px;
+  }
+  .btnrow {margin-top:8px;}
+  .kbd {background:#1f2937; padding:2px 6px; border-radius:4px; color:#f6b93b;}
+  #turn {margin-top:8px; font-weight:bold; color:#f6b93b;}
+  .overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,0.7); display:none;
+    align-items:center; justify-content:center; z-index:10; backdrop-filter:blur(2px);
+  }
+  .modal {
+    background:#111a2d; padding:20px; border-radius:12px; text-align:center;
+  }
+  .modal button {
+    margin-top:12px; padding:8px 16px; border:none; border-radius:6px;
+    background:#f6b93b; color:#000; font-weight:700; cursor:pointer;
+  }
+</style>
+</head>
+<body>
+<h1>⚔️ Kurukshetra Duel – Two Player</h1>
+
+<div class="battlefield">
+  <div id="p1" class="side">
+    <div class="name">Arjuna</div>
+    <div class="hpbar"><div id="p1hp" class="hpfill"></div></div>
+    <div id="p1hptext">HP: 100 / 100</div>
+    <div class="controls">Keys: <span class="kbd">A</span> Attack  <span class="kbd">S</span> Defend  <span class="kbd">D</span> Special</div>
+  </div>
+
+  <div id="p2" class="side">
+    <div class="name">Karna</div>
+    <div class="hpbar"><div id="p2hp" class="hpfill"></div></div>
+    <div id="p2hptext">HP: 100 / 100</div>
+    <div class="controls">Keys: <span class="kbd">J</span> Attack  <span class="kbd">K</span> Defend  <span class="kbd">L</span> Special</div>
+  </div>
+</div>
+
+<div id="turn">Arjuna’s turn</div>
+<div class="log" id="log"></div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="resultTitle">Victory!</h2>
+    <p id="resultText">Arjuna wins the battle!</p>
+    <button id="playAgain">Play Again</button>
+  </div>
+</div>
+
+<script>
+const MAXHP = 100;
+let game = {
+  p1: {name:'Arjuna', hp:MAXHP, defending:false, specialReady:true},
+  p2: {name:'Karna', hp:MAXHP, defending:false, specialReady:true},
+  turn:'p1', running:true
+};
+
+const p1hp = document.getElementById('p1hp');
+const p2hp = document.getElementById('p2hp');
+const p1hptext = document.getElementById('p1hptext');
+const p2hptext = document.getElementById('p2hptext');
+const logEl = document.getElementById('log');
+const turnEl = document.getElementById('turn');
+const overlay = document.getElementById('overlay');
+const resultTitle = document.getElementById('resultTitle');
+const resultText = document.getElementById('resultText');
+const playAgain = document.getElementById('playAgain');
+
+function rand(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function updateUI(){
+  p1hp.style.width = (game.p1.hp/MAXHP*100)+'%';
+  p2hp.style.width = (game.p2.hp/MAXHP*100)+'%';
+  p1hptext.textContent = `HP: ${game.p1.hp} / ${MAXHP}`;
+  p2hptext.textContent = `HP: ${game.p2.hp} / ${MAXHP}`;
+  turnEl.textContent = (game.turn==='p1'?'Arjuna':'Karna') + '’s turn';
+}
+function log(msg){
+  const p=document.createElement('p');p.textContent=msg;logEl.prepend(p);
+}
+function damage(attacker,defender,isSpecial){
+  let base = rand(10,20);
+  if(isSpecial){base*=1.8; attacker.specialReady=false; setTimeout(()=>{attacker.specialReady=true;},4000);}
+  let dealt = base;
+  if(defender.defending) dealt = Math.round(dealt*0.5);
+  defender.hp = Math.max(0, defender.hp - dealt);
+  log(`${attacker.name} hits ${defender.name} for ${dealt} damage${isSpecial?' (Special)':''}`);
+}
+function defend(player){
+  player.defending=true;
+  log(`${player.name} defends.`);
+}
+function endTurn(){
+  if(game.p1.hp<=0||game.p2.hp<=0){
+    game.running=false;
+    const winner = game.p1.hp>0?game.p1.name:game.p2.name;
+    resultTitle.textContent = winner+' Wins!';
+    resultText.textContent = `${winner} triumphs on the Kurukshetra field.`;
+    overlay.style.display='flex';
+    return;
+  }
+  game.p1.defending=false; game.p2.defending=false;
+  game.turn = game.turn==='p1'?'p2':'p1';
+  updateUI();
+}
+
+function playerAction(playerKey,action){
+  if(!game.running) return;
+  if(game.turn!==playerKey) return;
+  const attacker = game[playerKey];
+  const defender = game[playerKey==='p1'?'p2':'p1'];
+  if(action==='attack'){
+    damage(attacker,defender,false);
+  } else if(action==='defend'){
+    defend(attacker);
+  } else if(action==='special'){
+    if(!attacker.specialReady){log(`${attacker.name}’s special not ready!`);return;}
+    damage(attacker,defender,true);
+  }
+  updateUI();
+  setTimeout(endTurn,300);
+}
+
+document.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  // Player1: A,S,D
+  if(k==='a') playerAction('p1','attack');
+  if(k==='s') playerAction('p1','defend');
+  if(k==='d') playerAction('p1','special');
+  // Player2: J,K,L
+  if(k==='j') playerAction('p2','attack');
+  if(k==='k') playerAction('p2','defend');
+  if(k==='l') playerAction('p2','special');
+});
+
+playAgain.onclick=()=>{
+  game={p1:{name:'Arjuna',hp:MAXHP,defending:false,specialReady:true},
+         p2:{name:'Karna',hp:MAXHP,defending:false,specialReady:true},
+         turn:'p1',running:true};
+  overlay.style.display='none';
+  logEl.innerHTML='';
+  updateUI();
+  log('Battle begins! Arjuna’s turn.');
+};
+
+updateUI();
+log('Battle begins! Arjuna’s turn.');
+</script>
+</body>
+</html>
